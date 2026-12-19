@@ -13,11 +13,126 @@ length:'M3 12h18M7 8l-4 4 4 4m10-8 4 4-4 4',
 close:'M5 5l14 14M5 19 19 5',delete:'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7'}
 function icon(i,size=18){return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"><path d="${icons[i]}"/></svg>`}
 const brand=`<div class="brand"><span class="logo">${icon('train',27)}</span>RailDesk</div>`
-let data,page,toastTimer
+let data,page,toastTimer,demo=false,demoMem=null
+const DEMO_KEY='raildesk_demo_v1',AUTH_KEY='raildesk_demo_auth'
 const pages={home:'Dashboard',map:'Route planner',station:'Stations',track:'Tracks',train:'Timetable'}
+function demoSeed(){
+ return {
+  stations:[[1,'ADI','Ahmedabad',14,19],[2,'BRC','Vadodara',29,39],[3,'ST','Surat',29,67],[4,'BVI','Borivali',44,84],[5,'MMCT','Mumbai Central',65,84],[6,'RTM','Ratlam',56,19],[7,'DHD','Dahod',44,39],[8,'BSL','Bhusaval',75,51],[9,'NK','Nashik Road',75,70],[10,'INDB','Indore',86,19]],
+  tracks:[[1,2,100,85,0],[2,3,130,100,0],[3,4,233,155,0],[4,5,30,40,0],[2,7,148,145,0],[6,7,114,100,0],[6,10,135,130,0],[8,10,330,310,0],[8,9,257,210,0],[5,9,171,165,0],[3,8,335,300,0],[1,6,390,245,0]],
+  trains:[[12934,'Karnavati Express',365,[1,2,3,4,5]],[19019,'Western Express',435,[5,4,3,2,7,6]],[22944,'Malwa Link',495,[10,8,9,5]],[19045,'Tapti Express',570,[3,8,9]],[12931,'Gujarat Intercity',860,[5,4,3,2,1]],[19310,'Narmada Express',1090,[10,6,7,2]]]
+ }
+}
+function demoLoad(){
+ if(demoMem) return structuredClone(demoMem)
+ try{const raw=localStorage.getItem(DEMO_KEY);if(raw){demoMem=JSON.parse(raw);return structuredClone(demoMem)}}catch{}
+ demoMem=demoSeed();return structuredClone(demoMem)
+}
+function demoSave(db){demoMem=structuredClone(db);try{localStorage.setItem(DEMO_KEY,JSON.stringify(db))}catch{}}
+function demoInt(v){const s=String(v??'');return /^\d{1,6}$/.test(s)?Number(s):-1}
+function demoLabel(s,max){return typeof s==='string'&&s.length>0&&s.length<=max&&/^[A-Za-z0-9][A-Za-z0-9 .()-]*$/.test(s)}
+function demoRoute(db,start,end,fast){
+ const cost=new Map(db.stations.map(s=>[s[0],Infinity])),parent=new Map(),used=new Set()
+ cost.set(start,0)
+ for(;;){
+  let u=null,best=Infinity
+  for(const [id] of db.stations) if(!used.has(id)&&cost.get(id)<best){best=cost.get(id);u=id}
+  if(u===null) return []
+  if(u===end) break
+  used.add(u)
+  for(const [a,b,km,min,closed] of db.tracks){
+   if(closed||(a!==u&&b!==u)) continue
+   const v=a===u?b:a,next=best+(fast?min:km)
+   if(next<(cost.get(v)??Infinity)){cost.set(v,next);parent.set(v,u)}
+  }
+ }
+ const path=[];for(let v=end;v!==undefined;v=parent.get(v)){path.push(v);if(v===start)break}
+ return path.reverse()
+}
+function demoApi(...args){
+ const p=args.map(v=>String(v??'')),act=p[0]
+ if(act==='login'){
+  if(p[1]!=='admin'||p[2]!=='Rail@123') throw Error('Incorrect username or password.')
+  try{sessionStorage.setItem(AUTH_KEY,'1')}catch{}
+  return 'ok'
+ }
+ let authed=false;try{authed=sessionStorage.getItem(AUTH_KEY)==='1'}catch{authed=true}
+ if(!authed){login();throw Error('Please sign in again.')}
+ if(act==='logout'){try{sessionStorage.removeItem(AUTH_KEY)}catch{};return 'ok'}
+ const db=demoLoad(),has=id=>db.stations.some(s=>s[0]===id)
+ if(act==='data') return db
+ if(act==='route'){
+  const a=demoInt(p[1]),b=demoInt(p[2])
+  if(!has(a)||!has(b)||a===b) throw Error('Choose two different stations.')
+  const path=demoRoute(db,a,b,demoInt(p[3])===1)
+  if(!path.length) throw Error('No open path between these stations.')
+  return path
+ }
+ if(act==='station'){
+  let a=demoInt(p[1]);const code=p[2],lbl=p[3],x=demoInt(p[4]),y=demoInt(p[5])
+  if(a===0){a=1;while(a<64&&has(a))a++;if(a===64)throw Error('Station limit reached.')}
+  else if(!has(a)) throw Error('Unknown station.')
+  if(!/^[A-Z]{1,6}$/.test(code)||!demoLabel(lbl,40)) throw Error('Check station code and name.')
+  if(x<6||x>94||y<8||y>90) throw Error('Check map coordinates.')
+  for(const s of db.stations) if(s[0]!==a){
+   if(s[1]===code) throw Error('Station code already exists.')
+   if(Math.abs(s[3]-x)<10&&Math.abs(s[4]-y)<14) throw Error('Too close to another station. Choose another position.')
+  }
+  const idx=db.stations.findIndex(s=>s[0]===a),row=[a,code,lbl,x,y]
+  if(idx<0) db.stations.push(row);else db.stations[idx]=row
+  db.stations.sort((u,v)=>u[0]-v[0])
+ }else if(act==='removeStation'){
+  const a=demoInt(p[1])
+  if(!has(a)) throw Error('Unknown station.')
+  if(db.tracks.some(t=>t[0]===a||t[1]===a)) throw Error('Remove connecting tracks first.')
+  db.stations=db.stations.filter(s=>s[0]!==a)
+ }else if(act==='track'||act==='removeTrack'){
+  const a=demoInt(p[1]),b=demoInt(p[2])
+  if(!has(a)||!has(b)||a===b) throw Error('Choose two different stations.')
+  const u=Math.min(a,b),v=Math.max(a,b),idx=db.tracks.findIndex(t=>t[0]===u&&t[1]===v)
+  if(act==='removeTrack'){
+   for(const t of db.trains) for(let j=1;j<t[3].length;j++){
+    const x=t[3][j-1],y=t[3][j]
+    if((x===a&&y===b)||(x===b&&y===a)) throw Error('Replan or delete trains using this track first.')
+   }
+   if(idx>=0) db.tracks.splice(idx,1)
+  }else{
+   const km=demoInt(p[3]),min=demoInt(p[4]),closed=demoInt(p[5])
+   if(km<1||km>9999||min<1||min>1440||closed<0||closed>1) throw Error('Check track values.')
+   if(p[6]==='new'&&idx>=0) throw Error('Track already exists.')
+   const row=[u,v,km,min,closed]
+   if(idx<0) db.tracks.push(row);else db.tracks[idx]=row
+   db.tracks.sort((x,y)=>x[0]-y[0]||x[1]-y[1])
+  }
+ }else if(act==='train'||act==='removeTrain'){
+  const a=demoInt(p[1]),idx=a>0?db.trains.findIndex(t=>t[0]===a):-1
+  if((a===0&&(act!=='train'||db.trains.length>=128))||(a!==0&&idx<0)||a<0) throw Error('No matching service or timetable full.')
+  if(act==='removeTrain') db.trains.splice(idx,1)
+  else{
+   const num=demoInt(p[2]),lbl=p[3],orig=demoInt(p[4]),dest=demoInt(p[5]),dep=demoInt(p[6])
+   if(num<1||num>99999||!demoLabel(lbl,40)||!has(orig)||!has(dest)||orig===dest||dep<0||dep>=1440)
+    throw Error('Check train details and choose different stations.')
+   if(db.trains.some((t,i)=>i!==idx&&t[0]===num)) throw Error('Train number already used.')
+   const stops=demoRoute(db,orig,dest,demoInt(p[7])===1)
+   if(!stops.length) throw Error('No open path between these stations.')
+   const row=[num,lbl,dep,stops]
+   if(a===0) db.trains.push(row);else db.trains[idx]=row
+  }
+ }else throw Error('Invalid action.')
+ demoSave(db);return db
+}
+async function resetDemo(){demoMem=null;try{localStorage.removeItem(DEMO_KEY)}catch{};data=await api('data');render();toast('Sample network restored')}
 async function api(...args){
- const res=await fetch('/api',{method:'POST',headers:{'X-Rail':'1'},body:args.join('|')})
- const body=await res.text()
+ if(demo) return demoApi(...args)
+ let res,body
+ try{
+  res=await fetch('/api',{method:'POST',headers:{'X-Rail':'1'},body:args.join('|')})
+  body=await res.text()
+ }catch(err){
+  if(location.hostname!=='127.0.0.1'&&location.hostname!=='localhost'){demo=true;return demoApi(...args)}
+  throw err
+ }
+ if(res.status===404||res.status===405||res.status===501){demo=true;return demoApi(...args)}
  if(res.status===401 && args[0]!=='login') login()
  if(!res.ok) throw Error(body)
  return body==='ok'?body:JSON.parse(body)
@@ -28,7 +143,7 @@ function login(){
  <svg class="art" viewBox="0 0 500 140"><g fill="none" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"><path stroke="#4385f4" d="M5 117H110L205 22H490"/><path stroke="#faad60" d="M5 60H190L254 124H470"/><path stroke="#32d4b2" d="M25 19H105L170 84H340L402 22H490"/></g>
  ${[[60,19],[101,60],[146,60],[170,84],[226,22],[260,84],[302,124],[340,84],[402,22],[435,124],[62,117]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="8" stroke="#10243a" stroke-width="4" fill="white"/>`).join('')}</svg></div>
  <section><h2>Welcome back</h2><p style="display:block;color:#68768c;font-size:14px">Sign in to your operations dashboard.</p>
- <form><label>Username<input name="user" required autocomplete="username" placeholder="Enter username"></label><label>Password<input type="password" name="pass" required autocomplete="current-password" placeholder="Enter password"></label><button class="btn">Sign in &nbsp; →</button><div class="error" role="alert"></div></form><div class="muted">Local demo · admin / Rail@123</div></section></div>`
+ <form><label>Username<input name="user" required autocomplete="username" placeholder="Enter username"></label><label>Password<input type="password" name="pass" required autocomplete="current-password" placeholder="Enter password"></label><button class="btn">Sign in &nbsp; →</button><div class="error" role="alert"></div></form><div class="muted">${demo?'Static preview':'Local demo'} · admin / Rail@123</div></section></div>`
  $('form').onsubmit=async e=>{
   e.preventDefault()
   try{
@@ -133,7 +248,7 @@ function render(){
  const subtitles={home:'Overview of your railway network and daily services.',map:'Compare routes by distance or travel time on open tracks.',station:'Manage station codes, names and positions on the schematic.',track:'Manage two-way connections and track closures.',train:'Manage daily services. Select a train to see its stops.'}
  const label={station:'station',track:'track',train:'train'}[page]
  const affected=trains.filter(t=>info(t[3]).closed).length
- app.innerHTML=`<aside>${brand}<div class="eyebrow">WORKSPACE</div><nav>${Object.entries(pages).map(([id,title])=>`<a class="${page===id?'active':''}" href="#${id}">${icon(id,19)} ${title}</a>`).join('')}</nav><div class="foot"><button onclick="logout()">${icon('logout')} Sign out</button><small>RailDesk · Local demo</small></div></aside>
+ app.innerHTML=`<aside>${brand}<div class="eyebrow">WORKSPACE</div><nav>${Object.entries(pages).map(([id,title])=>`<a class="${page===id?'active':''}" href="#${id}">${icon(id,19)} ${title}</a>`).join('')}</nav><div class="foot"><button onclick="logout()">${icon('logout')} Sign out</button>${demo?`<small>RailDesk · Static preview · <button type="button" style="display:inline;color:#73f2d4" onclick="resetDemo()">Reset</button></small>`:`<small>RailDesk · Local demo</small>`}</div></aside>
  <main><header class="row"><b>Railway Route Management System</b><div class="row"><small>Sample network</small> &nbsp; <span class="avatar">AD</span><b>Administrator</b></div></header>
  <article><div class="row"><div><h1>${pages[page]}</h1><p>${subtitles[page]}</p></div>${label||page==='home'?`<button class="btn" onclick="edit('${label||'train'}',0)">${icon('plus')} Add ${label||'train'}</button>`:''}</div>
  ${affected?`<p class="result" style="background:#fff2df;color:#924516">${affected} service(s) use closed tracks. <a href="#train" class="text">Review timetable →</a></p>`:''}
