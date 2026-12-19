@@ -183,7 +183,7 @@ function network(path=[]){
  }).join('')
  const nodes=data.stations.map(([id,code,label])=>{
   const [x,y]=point(id)
-  return `<g transform="translate(${x},${y})"><title>${label} (${code})</title><circle r="${path.includes(id)?9:6}" fill="#FAF9F5" stroke="#30302A" stroke-width="3"/><text y="${y<185?-15:25}" font-size="14" font-weight="600" text-anchor="middle" stroke="#FAF9F5" stroke-width="5" paint-order="stroke" fill="#30302A">${label.length>14||x<65||x>560?code:label}</text></g>`
+  return `<g transform="translate(${x},${y})"><title>${label} (${code})</title><circle r="${path.includes(id)?9:6}" fill="#FAF9F5" stroke="#30302A" stroke-width="3"/><text y="${y<185?-15:25}" font-family="'Instrument Serif',Georgia,serif" font-size="16" font-weight="400" text-anchor="middle" stroke="#FAF9F5" stroke-width="5" paint-order="stroke" fill="#30302A">${label.length>14||x<65||x>560?code:label}</text></g>`
  }).join('')
  return `<svg viewBox="0 0 640 305" role="img" aria-label="Schematic railway network">${lines}${nodes}</svg>`
 }

@@ -223,8 +223,9 @@
         x: textX,
         y: textY,
         'text-anchor': 'middle',
-        'font-size': '12.5',
-        'font-weight': onPath ? '600' : '500',
+        'font-family': "'Instrument Serif', Georgia, serif",
+        'font-size': '15.5',
+        'font-weight': '400',
         fill: '#30302A',
         stroke: '#FAF9F5',
         'stroke-width': '4.5',
@@ -518,9 +519,10 @@
       const wt = svgEl('text', {
         x: mx, y: my,
         'text-anchor': 'middle',
-        'font-size': '11.5',
+        'font-family': "'Instrument Serif', Georgia, serif",
+        'font-size': '14',
         fill: isFinal || isRelax ? '#B85A3B' : '#77756C',
-        'font-weight': isFinal ? '600' : '500',
+        'font-weight': '400',
         stroke: '#FAF9F5',
         'stroke-width': '4',
         'paint-order': 'stroke'
@@ -544,12 +546,12 @@
         'stroke-width': isCur ? '2.4' : '1.8'
       }));
       const code = svgEl('text', {
-        y: '4', 'text-anchor': 'middle', 'font-size': '10.5', 'font-weight': '600',
+        y: '4.5', 'text-anchor': 'middle', 'font-family': "'Instrument Serif', Georgia, serif", 'font-size': '13', 'font-weight': '400',
         fill: inFinal ? '#FFFFFF' : '#30302A'
       });
       code.textContent = n.id;
       const cost = svgEl('text', {
-        y: '-23', 'text-anchor': 'middle', 'font-size': '11.5', 'font-weight': '600',
+        y: '-23', 'text-anchor': 'middle', 'font-family': "'Instrument Serif', Georgia, serif", 'font-size': '14', 'font-weight': '400',
         fill: step.costs[n.id] === '∞' ? '#77756C' : '#B85A3B'
       });
       cost.textContent = step.costs[n.id] === '∞' ? '∞' : `${step.costs[n.id]} km`;
