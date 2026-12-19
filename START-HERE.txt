@@ -1,0 +1,30 @@
+RailDesk | Native Windows setup (Windows 10/11, x64)
+
+1. Right-click RailDesk-Windows.zip and choose Extract All.
+   Use a writable directory such as Documents. Keep the files together.
+2. If you have MinGW-w64 GCC on PATH or Visual Studio 2022 with the
+   Desktop development with C++ workload and a Windows SDK, skip to step 3.
+
+   Otherwise, install MSYS2 from https://www.msys2.org/ using its default
+   location C:\msys64. Open MSYS2 UCRT64 from the Start menu and run
+
+       pacman -S --needed mingw-w64-ucrt-x86_64-gcc
+
+   Confirm installation when prompted. Close the MSYS2 window when done.
+   GCC builds a native Windows program. No WSL or Linux installation is needed.
+   VS Code is an editor and needs a separate compiler.
+
+3. Double-click Start-RailDesk.bat. It compiles the source, runs tests and
+   launches the local website. Keep the command window open.
+   If the browser stays closed, visit http://127.0.0.1:8080/ in Edge or Chrome.
+
+   Username    admin
+   Password    Rail@123
+
+4. Press Ctrl+C in the command window to stop. Use the batch file again
+   after editing the source. It rebuilds every time. After a successful build
+   you can also double-click RailDesk.exe in this folder to skip compilation.
+
+Changes are saved to rail.dat in the working folder. The ZIP contains source
+code. You create the Windows executable locally. See README.md for the project
+walkthrough, manual build commands, limitations and viva notes.
