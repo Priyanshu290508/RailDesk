@@ -1,5 +1,5 @@
 (() => {
-  const isLocalHost = /^(127\.0\.0\.1|localhost)$/.test(location.hostname);
+  const isStaticHost = location.hostname.endsWith('.github.io') || location.protocol === 'file:';
   const DEMO_KEY = 'raildesk_demo_v1';
   const DEMO_AUTH_KEY = 'raildesk_demo_auth';
   let staticMode = false;
@@ -661,14 +661,14 @@
       if (!res.ok) throw new Error('Public endpoint unavailable');
       hydrate(await res.json());
     } catch {
-      if (!isLocalHost) {
+      if (isStaticHost) {
         staticMode = true;
         hydrate(staticPublicData());
       } else {
         const heroStatus = $('#heroStatus span:last-child');
-        if (heroStatus) heroStatus.textContent = 'Start RailDesk.exe to connect live C backend';
+        if (heroStatus) heroStatus.textContent = 'Connect to RailDesk server to view live topology';
         const stopsEl = $('#resStops');
-        if (stopsEl) stopsEl.textContent = 'C backend unavailable — run Start-RailDesk.bat to calculate live routes.';
+        if (stopsEl) stopsEl.textContent = 'C backend unavailable — start RailDesk server to calculate live routes.';
       }
     }
   }

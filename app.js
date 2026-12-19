@@ -129,7 +129,7 @@ async function api(...args){
   res=await fetch('/api',{method:'POST',headers:{'X-Rail':'1'},body:args.join('|')})
   body=await res.text()
  }catch(err){
-  if(location.hostname!=='127.0.0.1'&&location.hostname!=='localhost'){demo=true;return demoApi(...args)}
+  if(location.hostname.endsWith('.github.io')||location.protocol==='file:'){demo=true;return demoApi(...args)}
   throw err
  }
  if(res.status===404||res.status===405||res.status===501){demo=true;return demoApi(...args)}

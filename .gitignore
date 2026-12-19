@@ -1,4 +1,7 @@
 *.exe
 *.obj
+*.o
+*.out
+raildesk
 rail.dat
 rail.tmp

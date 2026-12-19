@@ -17,6 +17,7 @@ static int start_sockets(void){
     int result=WSAStartup(MAKEWORD(2,2),&data);
     if(result){
         fprintf(stderr,"Winsock startup failed (%d).\n",result);
+        fflush(stderr);
         return 0;
     }
     atexit(stop_sockets);
@@ -40,16 +41,24 @@ static int random_token(unsigned char *dest){
     return ok;
 #endif
 }
-static void open_site(void){
-    if((INT_PTR)ShellExecuteA(NULL,"open","http://127.0.0.1:8080/",NULL,NULL,SW_SHOWNORMAL)<=32)
+static void open_site(int port){
+    char url[64];
+    snprintf(url,sizeof url,"http://127.0.0.1:%d/",port);
+    if((INT_PTR)ShellExecuteA(NULL,"open",url,NULL,NULL,SW_SHOWNORMAL)<=32){
         puts("Open the address above in your browser.");
+        fflush(stdout);
+    }
 }
 #else
-/* Portable test build for checking the shared server logic with GCC. */
+/* POSIX implementation for Linux / Docker / Render. */
+#include <sys/types.h>
+#include <sys/socket.h>
+#include <netinet/in.h>
 #include <arpa/inet.h>
 #include <signal.h>
 #include <unistd.h>
 #include <sys/time.h>
+#include <errno.h>
 typedef int SOCKET;
 #define INVALID_SOCKET (-1)
 #define closesocket close
@@ -66,6 +75,6 @@ static int random_token(unsigned char *dest){
     fclose(f);
     return ok;
 }
-static void open_site(void){}
+static void open_site(int port){ (void)port; }
 #endif
 #endif

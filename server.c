@@ -1,4 +1,7 @@
 #define _CRT_SECURE_NO_WARNINGS
+#ifndef _WIN32
+#define _POSIX_C_SOURCE 200809L
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -79,6 +82,30 @@ static int is_authed(char *headers){
     char *cookie=find_header(headers,"\r\nCookie: ");
     char *token=cookie?strstr(cookie,"rail="):NULL;
     return token && session[0] && time(NULL)<expires && !strncmp(token+5,session,64);
+}
+static int host_allowed(char *headers){
+    if(!find_header(headers,"\r\nHost: ")) return 0;
+#ifdef _WIN32
+    if(!getenv("PORT")){
+        return find_header(headers,"\r\nHost: localhost:8080\r\n") ||
+               find_header(headers,"\r\nHost: 127.0.0.1:8080\r\n");
+    }
+#endif
+    return 1;
+}
+static int listen_port(void){
+#ifdef _WIN32
+    int port=8080;
+#else
+    int port=10000;
+#endif
+    const char *env=getenv("PORT");
+    if(env && *env){
+        char *end=NULL;
+        long parsed=strtol(env,&end,10);
+        if(end!=env && *end=='\0' && parsed>=1 && parsed<=65535) port=(int)parsed;
+    }
+    return port;
 }
 static int query_param(const char *query,const char *key,char *out,size_t cap){
     if(!query || !*query || !cap) return 0;
@@ -236,8 +263,7 @@ static void handle(SOCKET fd){
         used+=n;
     }
     end[2]=0;
-    if(!find_header(request,"\r\nHost: localhost:8080\r\n") &&
-       !find_header(request,"\r\nHost: 127.0.0.1:8080\r\n")){ MESSAGE(403,"Local access only"); return; }
+    if(!host_allowed(request)){ MESSAGE(403,"Forbidden host"); return; }
     char *sp1=strchr(request,' '),*sp2=sp1?strchr(sp1+1,' '):NULL;
     if(!sp1 || !sp2){ MESSAGE(400,"Invalid request"); return; }
     char path[256]={0};
@@ -276,7 +302,6 @@ static void handle(SOCKET fd){
     else if(!strcmp(path,"/app.js")) send_file(fd,"app.js","text/javascript; charset=utf-8","no-store");
     else if(!strcmp(path,"/fonts/instrument-serif.woff2")) send_file(fd,"fonts/instrument-serif.woff2","font/woff2","public, max-age=86400");
     else if(!strcmp(path,"/fonts/instrument-serif-italic.woff2")) send_file(fd,"fonts/instrument-serif-italic.woff2","font/woff2","public, max-age=86400");
-    else if(!strcmp(path,"/fonts/dm-sans.woff2")) send_file(fd,"fonts/dm-sans.woff2","font/woff2","public, max-age=86400");
     else if(!strcmp(path,"/favicon.ico")) send_all(fd,"HTTP/1.1 204 No Content\r\nConnection: close\r\nContent-Length: 0\r\n\r\n",57);
     else if(!strcmp(path,"/api/public") || !strcmp(path,"/api/public/stats") || !strcmp(path,"/api/public/route")){
         Json *out=calloc(1,sizeof *out);
@@ -293,12 +318,21 @@ static void handle(SOCKET fd){
 int main(void){
     FILE *f=fopen("rail.dat","rb");
     if(f){
-        if(fread(&db,sizeof db,1,f)!=1){ fprintf(stderr,"Invalid rail.dat\n"); return 1; }
+        if(fread(&db,sizeof db,1,f)!=1){
+            fprintf(stderr,"Invalid rail.dat\n");
+            fflush(stderr);
+            fclose(f);
+            return 1;
+        }
         fclose(f);
     } else seed();
     if(!start_sockets()) return 1;
     SOCKET server=socket(AF_INET,SOCK_STREAM,0);
-    if(server==INVALID_SOCKET){ puts("Could not create a socket."); return 1; }
+    if(server==INVALID_SOCKET){
+        fprintf(stderr,"Could not create a socket.\n");
+        fflush(stderr);
+        return 1;
+    }
 #ifdef _WIN32
     BOOL exclusive=TRUE;
     setsockopt(server,SOL_SOCKET,SO_EXCLUSIVEADDRUSE,(const char*)&exclusive,sizeof exclusive);
@@ -306,21 +340,34 @@ int main(void){
     int reuse=1;
     setsockopt(server,SOL_SOCKET,SO_REUSEADDR,&reuse,sizeof reuse);
 #endif
+    int port=listen_port();
     struct sockaddr_in addr={0};
     addr.sin_family=AF_INET;
-    addr.sin_addr.s_addr=htonl(INADDR_LOOPBACK);
-    addr.sin_port=htons(8080);
+    addr.sin_addr.s_addr=htonl(INADDR_ANY);
+    addr.sin_port=htons((unsigned short)port);
     if(bind(server,(struct sockaddr*)&addr,sizeof addr)||listen(server,16)){
-        puts("Cannot use port 8080. Check whether RailDesk is already running.");
+        fprintf(stderr,"Cannot listen on port %d. Check whether RailDesk is already running.\n",port);
+        fflush(stderr);
         closesocket(server);
         return 1;
     }
-    puts("RailDesk is running at http://127.0.0.1:8080/");
-    puts("Keep this window open. Press Ctrl+C to stop.");
-    open_site();
+    printf("RailDesk is running on 0.0.0.0:%d\n",port);
+    fflush(stdout);
+#ifdef _WIN32
+    printf("Local address: http://127.0.0.1:%d/\nKeep this window open. Press Ctrl+C to stop.\n",port);
+    fflush(stdout);
+    open_site(port);
+#endif
     for(;;){
         SOCKET fd=accept(server,NULL,NULL);
-        if(fd==INVALID_SOCKET) break;
+        if(fd==INVALID_SOCKET){
+#ifndef _WIN32
+            if(errno==EINTR) continue;
+            perror("accept");
+            fflush(stderr);
+#endif
+            break;
+        }
         timeout_socket(fd);
         handle(fd);
         closesocket(fd);
