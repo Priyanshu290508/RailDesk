@@ -1,4 +1,8 @@
 (() => {
+  const isLocalHost = /^(127\.0\.0\.1|localhost)$/.test(location.hostname);
+  const DEMO_KEY = 'raildesk_demo_v1';
+  const DEMO_AUTH_KEY = 'raildesk_demo_auth';
+  let staticMode = false;
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const NS = 'http://www.w3.org/2000/svg';
   const state = {
@@ -285,6 +289,62 @@
     }
   }
 
+  function staticSeed() {
+    return {
+      stations: [[1,'ADI','Ahmedabad',14,19],[2,'BRC','Vadodara',29,39],[3,'ST','Surat',29,67],[4,'BVI','Borivali',44,84],[5,'MMCT','Mumbai Central',65,84],[6,'RTM','Ratlam',56,19],[7,'DHD','Dahod',44,39],[8,'BSL','Bhusaval',75,51],[9,'NK','Nashik Road',75,70],[10,'INDB','Indore',86,19]],
+      tracks: [[1,2,100,85,0],[2,3,130,100,0],[3,4,233,155,0],[4,5,30,40,0],[2,7,148,145,0],[6,7,114,100,0],[6,10,135,130,0],[8,10,330,310,0],[8,9,257,210,0],[5,9,171,165,0],[3,8,335,300,0],[1,6,390,245,0]],
+      trains: [[12934,'Karnavati Express',365,[1,2,3,4,5]],[19019,'Western Express',435,[5,4,3,2,7,6]],[22944,'Malwa Link',495,[10,8,9,5]],[19045,'Tapti Express',570,[3,8,9]],[12931,'Gujarat Intercity',860,[5,4,3,2,1]],[19310,'Narmada Express',1090,[10,6,7,2]]]
+    };
+  }
+  function staticPublicData() {
+    let db;
+    try { db = JSON.parse(localStorage.getItem(DEMO_KEY) || 'null') || staticSeed(); } catch { db = staticSeed(); }
+    let authed = false;
+    try { authed = sessionStorage.getItem(DEMO_AUTH_KEY) === '1'; } catch {}
+    return {
+      authenticated: authed,
+      stats: {
+        stations: db.stations.length,
+        tracks: db.tracks.length,
+        openTracks: db.tracks.filter(t => !t[4]).length,
+        trains: db.trains.length,
+        distanceKm: db.tracks.reduce((s, t) => s + t[2], 0)
+      },
+      stations: db.stations,
+      tracks: db.tracks
+    };
+  }
+  function staticRoute(fromId, toId, fast) {
+    const a = Number(fromId), b = Number(toId);
+    if (!stationById(a) || !stationById(b) || a === b) throw new Error('Choose two different stations.');
+    const cost = new Map(state.stations.map(s => [s[0], Infinity]));
+    const parent = new Map();
+    const used = new Set();
+    cost.set(a, 0);
+    for (;;) {
+      let u = null, best = Infinity;
+      for (const [id] of state.stations) if (!used.has(id) && cost.get(id) < best) { best = cost.get(id); u = id; }
+      if (u === null) throw new Error('No open path between these stations.');
+      if (u === b) break;
+      used.add(u);
+      for (const [x, y, km, min, closed] of state.tracks) {
+        if (closed || (x !== u && y !== u)) continue;
+        const v = x === u ? y : x;
+        const next = best + (fast ? min : km);
+        if (next < (cost.get(v) ?? Infinity)) { cost.set(v, next); parent.set(v, u); }
+      }
+    }
+    const path = [];
+    for (let v = b; v !== undefined; v = parent.get(v)) { path.push(v); if (v === a) break; }
+    let km = 0, minutes = 0;
+    path.reverse();
+    for (let i = 1; i < path.length; i++) {
+      const tr = state.tracks.find(t => (t[0] === path[i - 1] && t[1] === path[i]) || (t[0] === path[i] && t[1] === path[i - 1]));
+      if (tr) { km += tr[2]; minutes += tr[3]; }
+    }
+    return { path, km, minutes };
+  }
+
   async function runDemoRoute() {
     const from = $('#demoFrom')?.value;
     const to = $('#demoTo')?.value;
@@ -297,10 +357,15 @@
 
     if (!from || !to) return;
     try {
-      const res = await fetch(`/api/public/route?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&mode=${encodeURIComponent(mode)}`);
-      const text = await res.text();
-      if (!res.ok) throw new Error(text || 'Could not compute route.');
-      const data = JSON.parse(text);
+      let data;
+      if (staticMode) {
+        data = staticRoute(from, to, mode === '1');
+      } else {
+        const res = await fetch(`/api/public/route?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&mode=${encodeURIComponent(mode)}`);
+        const text = await res.text();
+        if (!res.ok) throw new Error(text || 'Could not compute route.');
+        data = JSON.parse(text);
+      }
       const codes = data.path.map(id => stationById(id)?.[1] || id);
       const names = data.path.map(id => stationById(id)?.[2] || id);
       if (kmEl) kmEl.textContent = `${data.km} km`;
@@ -310,7 +375,9 @@
         stopsEl.textContent = names.join(' → ');
       }
       if (titleEl) titleEl.textContent = `${codes[0]} → ${codes[codes.length - 1]}`;
-      if (srcEl) srcEl.textContent = `Computed live by C Dijkstra (${mode === '1' ? 'fastest time' : 'shortest distance'})`;
+      if (srcEl) srcEl.textContent = staticMode
+        ? `Calculated in browser preview (${mode === '1' ? 'fastest time' : 'shortest distance'})`
+        : `Computed live by C Dijkstra (${mode === '1' ? 'fastest time' : 'shortest distance'})`;
       const demoSvg = $('#demoSvg');
       if (demoSvg) renderNetworkSvg(demoSvg, { activePath: data.path });
     } catch (err) {
@@ -546,50 +613,61 @@
     try { localStorage.removeItem(META_KEY); } catch {}
   });
 
-  /* Hydrate from C Backend GET /api/public */
+  /* Hydrate from C Backend GET /api/public (with static preview fallback off-localhost) */
+  function hydrate(data) {
+    state.stations = data.stations || [];
+    state.tracks = data.tracks || [];
+    state.stats = data.stats || state.stats;
+    state.authenticated = Boolean(data.authenticated);
+
+    const appTarget = staticMode ? 'index.html?app=1' : '/dashboard';
+    const loginTarget = staticMode ? 'index.html?app=1' : '/login';
+    if (state.authenticated) {
+      $$('.auth-link').forEach(a => { a.href = appTarget; a.textContent = 'Dashboard'; });
+      $$('.auth-cta').forEach(a => { a.href = appTarget; });
+    } else {
+      $$('.auth-link').forEach(a => { a.href = loginTarget; a.textContent = 'Log In'; });
+      $$('.auth-cta').forEach(a => { a.href = staticMode ? 'index.html?app=1' : (a.classList.contains('btn-sm') ? '/login' : '/dashboard'); });
+    }
+
+    const heroStatus = $('#heroStatus span:last-child');
+    if (heroStatus) {
+      heroStatus.textContent = `${staticMode ? 'Static preview' : 'Network operational'} · ${state.stats.openTracks} of ${state.stats.tracks} corridors open`;
+    }
+
+    const heroSvg = $('#heroSvg');
+    if (heroSvg) {
+      const defaultCorridor = [1, 2, 3, 4, 5].every(id => stationById(id)) ? [1, 2, 3, 4, 5] : state.stations.slice(0, 3).map(s => s[0]);
+      const secondaryCorridor = [1, 6, 10, 8].every(id => stationById(id)) ? [1, 6, 10, 8] : [];
+      renderNetworkSvg(heroSvg, {
+        activePath: defaultCorridor,
+        interactiveHero: true,
+        trainRoutes: secondaryCorridor.length ? [defaultCorridor, secondaryCorridor] : [defaultCorridor]
+      });
+    }
+
+    populateSelects();
+    runDemoRoute();
+    if (reducedMotion || (statsBand && statsBand.getBoundingClientRect().top < window.innerHeight)) {
+      animateCounters();
+    }
+  }
+
   async function initPublicData() {
     try {
       const res = await fetch('/api/public');
       if (!res.ok) throw new Error('Public endpoint unavailable');
-      const data = await res.json();
-      state.stations = data.stations || [];
-      state.tracks = data.tracks || [];
-      state.stats = data.stats || state.stats;
-      state.authenticated = Boolean(data.authenticated);
-
-      if (state.authenticated) {
-        $$('.auth-link').forEach(a => { a.href = '/dashboard'; a.textContent = 'Dashboard'; });
-        $$('.auth-cta').forEach(a => { a.href = '/dashboard'; });
-      } else {
-        $$('.auth-link').forEach(a => { a.href = '/login'; a.textContent = 'Log In'; });
-      }
-
-      const heroStatus = $('#heroStatus span:last-child');
-      if (heroStatus) {
-        heroStatus.textContent = `Network operational · ${state.stats.openTracks} of ${state.stats.tracks} corridors open`;
-      }
-
-      const heroSvg = $('#heroSvg');
-      if (heroSvg) {
-        const defaultCorridor = [1, 2, 3, 4, 5].every(id => stationById(id)) ? [1, 2, 3, 4, 5] : state.stations.slice(0, 3).map(s => s[0]);
-        const secondaryCorridor = [1, 6, 10, 8].every(id => stationById(id)) ? [1, 6, 10, 8] : [];
-        renderNetworkSvg(heroSvg, {
-          activePath: defaultCorridor,
-          interactiveHero: true,
-          trainRoutes: secondaryCorridor.length ? [defaultCorridor, secondaryCorridor] : [defaultCorridor]
-        });
-      }
-
-      populateSelects();
-      await runDemoRoute();
-      if (reducedMotion || (statsBand && statsBand.getBoundingClientRect().top < window.innerHeight)) {
-        animateCounters();
-      }
+      hydrate(await res.json());
     } catch {
-      const heroStatus = $('#heroStatus span:last-child');
-      if (heroStatus) heroStatus.textContent = 'Start RailDesk.exe to connect live C backend';
-      const stopsEl = $('#resStops');
-      if (stopsEl) stopsEl.textContent = 'C backend unavailable — run Start-RailDesk.bat to calculate live routes.';
+      if (!isLocalHost) {
+        staticMode = true;
+        hydrate(staticPublicData());
+      } else {
+        const heroStatus = $('#heroStatus span:last-child');
+        if (heroStatus) heroStatus.textContent = 'Start RailDesk.exe to connect live C backend';
+        const stopsEl = $('#resStops');
+        if (stopsEl) stopsEl.textContent = 'C backend unavailable — run Start-RailDesk.bat to calculate live routes.';
+      }
     }
   }
 

@@ -12,7 +12,7 @@ plus:'M12 4v16M4 12h16',swap:'M3 8h17l-4-4M21 16H4l4 4',
 length:'M3 12h18M7 8l-4 4 4 4m10-8 4 4-4 4',
 close:'M5 5l14 14M5 19 19 5',delete:'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7'}
 function icon(i,size=18){return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"><path d="${icons[i]}"/></svg>`}
-const brand=`<a class="brand" href="/"><span class="logo"><svg width="24" height="24" viewBox="0 0 28 28" fill="none"><path d="M7 20C9.5 14 11.5 9.5 14 8C16.5 9.5 18.5 14 21 20" stroke="#30302A" stroke-width="1.8" stroke-linecap="round"/><path d="M9.5 16H18.5M11 12.5H17" stroke="#30302A" stroke-width="1.5" stroke-linecap="round"/><circle cx="14" cy="8" r="2.8" fill="#C96A48"/></svg></span>RailDesk</a>`
+const brandHtml=()=>`<a class="brand" href="${demo?'landing.html':'/'}"><span class="logo"><svg width="24" height="24" viewBox="0 0 28 28" fill="none"><path d="M7 20C9.5 14 11.5 9.5 14 8C16.5 9.5 18.5 14 21 20" stroke="#30302A" stroke-width="1.8" stroke-linecap="round"/><path d="M9.5 16H18.5M11 12.5H17" stroke="#30302A" stroke-width="1.5" stroke-linecap="round"/><circle cx="14" cy="8" r="2.8" fill="#C96A48"/></svg></span>RailDesk</a>`
 let data,page,toastTimer,demo=false,demoMem=null
 const DEMO_KEY='raildesk_demo_v1',AUTH_KEY='raildesk_demo_auth'
 const pages={home:'Dashboard',map:'Route planner',station:'Stations',track:'Tracks',train:'Timetable'}
@@ -143,7 +143,7 @@ async function api(...args){
 function login(){
  data=null;modal.close()
  if(!demo && location.pathname!=='/login') history.replaceState(null,'','/login')
- app.innerHTML=`<div class="login"><div><a class="back-home" href="${demo?'landing.html':'/'}">← Back to home</a><br>${brand}<h1>Railway route<br>management<br><em style="font-style:italic;color:#C96A48">system.</em></h1><p>Plan routes, manage tracks and schedule trains.</p>
+ app.innerHTML=`<div class="login"><div><a class="back-home" href="${demo?'landing.html':'/'}">← Back to home</a><br>${brandHtml()}<h1>Railway route<br>management<br><em style="font-style:italic;color:#C96A48">system.</em></h1><p>Plan routes, manage tracks and schedule trains.</p>
  <svg class="art" viewBox="0 0 500 140"><g fill="none" stroke-width="6.5" stroke-linejoin="round" stroke-linecap="round"><path stroke="#C96A48" d="M5 117H110L205 22H490"/><path stroke="#9C8F7C" d="M5 60H190L254 124H470"/><path stroke="#6D7A67" d="M25 19H105L170 84H340L402 22H490"/></g>
  ${[[60,19],[101,60],[146,60],[170,84],[226,22],[260,84],[302,124],[340,84],[402,22],[435,124],[62,117]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="8" stroke="#30302A" stroke-width="3.5" fill="#FAF9F5"/>`).join('')}</svg></div>
  <section><h2>Welcome back</h2><p style="display:block;color:#77756C;font-size:14px">Sign in to your operations dashboard.</p>
@@ -253,7 +253,7 @@ function render(){
  const subtitles={home:'Overview of your railway network and daily services.',map:'Compare routes by distance or travel time on open tracks.',station:'Manage station codes, names and positions on the schematic.',track:'Manage two-way connections and track closures.',train:'Manage daily services. Select a train to see its stops.'}
  const label={station:'station',track:'track',train:'train'}[page]
  const affected=trains.filter(t=>info(t[3]).closed).length
- app.innerHTML=`<aside>${brand}<div class="eyebrow">WORKSPACE</div><nav>${Object.entries(pages).map(([id,title])=>`<a class="${page===id?'active':''}" href="#${id}">${icon(id,19)} ${title}</a>`).join('')}</nav><div class="foot"><a href="${demo?'landing.html':'/'}">${icon('home')} Overview</a><button onclick="logout()">${icon('logout')} Sign out</button>${demo?`<small>RailDesk · Static preview · <button type="button" style="display:inline;color:#C96A48;font-weight:600" onclick="resetDemo()">Reset</button></small>`:`<small>RailDesk · Local demo</small>`}</div></aside>
+ app.innerHTML=`<aside>${brandHtml()}<div class="eyebrow">WORKSPACE</div><nav>${Object.entries(pages).map(([id,title])=>`<a class="${page===id?'active':''}" href="#${id}">${icon(id,19)} ${title}</a>`).join('')}</nav><div class="foot"><a href="${demo?'landing.html':'/'}">${icon('home')} Overview</a><button onclick="logout()">${icon('logout')} Sign out</button>${demo?`<small>RailDesk · Static preview · <button type="button" style="display:inline;color:#C96A48;font-weight:600" onclick="resetDemo()">Reset</button></small>`:`<small>RailDesk · Local demo</small>`}</div></aside>
  <main><header class="row"><b>Railway Route Management System</b><div class="row"><small>Sample network</small> &nbsp; <span class="avatar">AD</span><b>Administrator</b></div></header>
  <article><div class="row"><div><h1>${pages[page]}</h1><p>${subtitles[page]}</p></div>${label||page==='home'?`<button class="btn" onclick="edit('${label||'train'}',0)">${icon('plus')} Add ${label||'train'}</button>`:''}</div>
  ${affected?`<p class="result" style="background:#FAEDE7;color:#B44D36;border:1px solid #E6CBC0">${affected} service(s) use closed tracks. <a href="#train" class="text">Review timetable →</a></p>`:''}
