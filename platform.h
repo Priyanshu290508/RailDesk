@@ -6,8 +6,10 @@
 #define WIN32_LEAN_AND_MEAN
 #include <winsock2.h>
 #include <windows.h>
-#include <bcrypt.h>
 #include <shellapi.h>
+#if defined(_MSC_VER) || defined(__MINGW64_VERSION_MAJOR)
+#include <bcrypt.h>
+#endif
 
 static void stop_sockets(void){ WSACleanup(); }
 static int start_sockets(void){
@@ -26,7 +28,17 @@ static void timeout_socket(SOCKET fd){
     setsockopt(fd,SOL_SOCKET,SO_SNDTIMEO,(const char*)&ms,sizeof ms);
 }
 static int random_token(unsigned char *dest){
+#if defined(_MSC_VER) || defined(__MINGW64_VERSION_MAJOR)
     return BCryptGenRandom(NULL,dest,32,BCRYPT_USE_SYSTEM_PREFERRED_RNG)==0;
+#else
+    typedef LONG (WINAPI *BCryptGenRandomFn)(PVOID,PUCHAR,ULONG,ULONG);
+    HMODULE mod=LoadLibraryA("bcrypt.dll");
+    if(!mod) return 0;
+    BCryptGenRandomFn fn=(BCryptGenRandomFn)(void*)GetProcAddress(mod,"BCryptGenRandom");
+    int ok=fn && fn(NULL,dest,32,0x00000002)==0;
+    FreeLibrary(mod);
+    return ok;
+#endif
 }
 static void open_site(void){
     if((INT_PTR)ShellExecuteA(NULL,"open","http://127.0.0.1:8080/",NULL,NULL,SW_SHOWNORMAL)<=32)

@@ -1,0 +1,530 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>RailDesk — Railway Route Management System</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect width='28' height='28' rx='7' fill='%23FAF9F5'/%3E%3Cpath d='M7 20C9.5 14 11.5 9.5 14 8C16.5 9.5 18.5 14 21 20' fill='none' stroke='%2330302A' stroke-width='2' stroke-linecap='round'/%3E%3Ccircle cx='14' cy='8' r='3' fill='%23C96A48'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="landing.css">
+</head>
+<body id="top">
+  <header class="nav-wrap">
+    <div class="container nav-inner">
+      <a class="brand" href="#home" aria-label="RailDesk Home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+            <rect x="1.5" y="1.5" width="25" height="25" rx="7" fill="#FAF9F5" stroke="#E6E3DB"/>
+            <path d="M7 20C9.5 14 11.5 9.5 14 8C16.5 9.5 18.5 14 21 20" stroke="#30302A" stroke-width="1.6" stroke-linecap="round"/>
+            <path d="M9.5 16H18.5M11 12.5H17" stroke="#30302A" stroke-width="1.4" stroke-linecap="round"/>
+            <circle cx="14" cy="8" r="2.6" fill="#C96A48"/>
+          </svg>
+        </span>
+        <span class="brand-word">RailDesk</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a href="#home">Home</a>
+        <a href="#features">Features</a>
+        <a href="#how-it-works">How It Works</a>
+        <a href="#network">Network</a>
+        <a href="#about">About</a>
+      </nav>
+
+      <div class="nav-actions">
+        <a class="nav-login auth-link" href="/login">Log In</a>
+        <a class="btn btn-primary btn-sm auth-cta" href="/login">Get Started</a>
+        <button class="menu-toggle" type="button" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="mobileNav">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+            <path d="M4 7H20M4 12H20M4 17H20"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="mobile-nav" id="mobileNav" hidden>
+      <a href="#home">Home</a>
+      <a href="#features">Features</a>
+      <a href="#how-it-works">How It Works</a>
+      <a href="#network">Network</a>
+      <a href="#about">About</a>
+      <div class="mobile-nav-actions">
+        <a class="btn btn-ghost auth-link" href="/login">Log In</a>
+        <a class="btn btn-primary auth-cta" href="/login">Get Started</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- Hero -->
+    <section class="hero" id="home">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <div class="hero-meta hero-enter" style="--delay:0ms">
+            <div class="circle-motif" aria-label="Connected railway station sequence" role="img">
+              <span class="c1"></span><span class="c2"></span><span class="c3"></span><span class="c4"></span><span class="c5"></span><span class="c6"></span>
+            </div>
+            <div class="status-pill" id="heroStatus">
+              <span class="status-dot" aria-hidden="true"></span>
+              <span>Network operational · Loading status</span>
+            </div>
+          </div>
+
+          <h1 class="hero-title hero-enter" style="--delay:70ms">
+            Every station.<br>
+            Every route.<br>
+            <em>One system.</em>
+          </h1>
+
+          <p class="hero-desc hero-enter" style="--delay:140ms">
+            Plan railway routes, manage stations and organize train schedules through one intelligent, connected platform.
+          </p>
+
+          <div class="hero-cta hero-enter" style="--delay:210ms">
+            <a class="btn btn-primary auth-cta" href="/dashboard">Explore Dashboard</a>
+            <a class="btn btn-ghost" href="#features">Discover Features</a>
+          </div>
+        </div>
+
+        <div class="hero-visual hero-enter" style="--delay:120ms">
+          <div class="schematic-card">
+            <div class="schematic-head">
+              <span class="schematic-label">LIVE NETWORK TOPOLOGY</span>
+              <span class="schematic-corridor" id="heroCorridor">ADI → BRC → ST → MMCT</span>
+            </div>
+            <div class="schematic-stage">
+              <svg id="heroSvg" viewBox="0 0 640 360" role="img" aria-label="Interactive Indian railway network illustration"></svg>
+            </div>
+            <div class="schematic-foot">
+              <span id="heroStationHint">Hover or select any station node to inspect connections</span>
+              <span class="schematic-legend">
+                <span><i class="leg-open"></i>Open track</span>
+                <span><i class="leg-active"></i>Active route</span>
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Statistics -->
+    <section class="stats-band" aria-label="Network statistics">
+      <div class="container stats-grid">
+        <div class="stat-item reveal">
+          <span class="stat-label">Total Stations</span>
+          <strong class="stat-num" data-stat="stations">—</strong>
+        </div>
+        <div class="stat-item reveal">
+          <span class="stat-label">Railway Connections</span>
+          <strong class="stat-num" data-stat="tracks">—</strong>
+        </div>
+        <div class="stat-item reveal">
+          <span class="stat-label">Scheduled Trains</span>
+          <strong class="stat-num" data-stat="trains">—</strong>
+        </div>
+        <div class="stat-item reveal">
+          <span class="stat-label">Total Track Distance</span>
+          <strong class="stat-num" data-stat="distanceKm" data-suffix=" km">—</strong>
+        </div>
+      </div>
+    </section>
+
+    <!-- Features -->
+    <section class="section" id="features">
+      <div class="container">
+        <div class="section-head reveal">
+          <div class="section-eyebrow">
+            <div class="circle-motif motif-sm" aria-hidden="true">
+              <span class="c1"></span><span class="c2"></span><span class="c3"></span><span class="c4"></span><span class="c5"></span><span class="c6"></span>
+            </div>
+            <span>CAPABILITIES</span>
+          </div>
+          <h2>Everything you need to manage<br>a <em>railway network.</em></h2>
+        </div>
+
+        <div class="bento-grid">
+          <!-- 01 -->
+          <article class="bento-card span-7 card-white card-split reveal">
+            <div class="card-content">
+              <div class="card-top">
+                <span class="card-num">01</span>
+                <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18C8 18 8 6 12 6C16 6 16 18 20 18"/><circle cx="4" cy="18" r="2"/><circle cx="20" cy="18" r="2"/><circle cx="12" cy="6" r="2"/></svg>
+              </div>
+              <h3>Intelligent Route Finder</h3>
+              <p>Find optimal routes using Dijkstra's algorithm.</p>
+            </div>
+            <div class="mini-visual mini-dijkstra" aria-hidden="true">
+              <svg viewBox="0 0 220 120">
+                <path d="M24 92 L90 30 L196 30" class="mv-edge"/>
+                <path d="M24 92 L120 92 L196 30" class="mv-edge mv-active"/>
+                <circle cx="24" cy="92" r="6" class="mv-node mv-node-on"/>
+                <circle cx="90" cy="30" r="5" class="mv-node"/>
+                <circle cx="120" cy="92" r="6" class="mv-node mv-node-on"/>
+                <circle cx="196" cy="30" r="6" class="mv-node mv-node-on"/>
+                <text x="120" y="112" class="mv-cap">362 km optimal</text>
+              </svg>
+            </div>
+          </article>
+
+          <!-- 02 -->
+          <article class="bento-card span-5 card-cream reveal">
+            <div class="card-top">
+              <span class="card-num">02</span>
+              <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21C12 21 18 14.5 18 9.5A6 6 0 1 0 6 9.5C6 14.5 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.2"/></svg>
+            </div>
+            <h3>Station Management</h3>
+            <p>Add, update and organize railway stations.</p>
+            <div class="mini-chips" aria-hidden="true">
+              <span><b>ADI</b> Ahmedabad <em>14, 19</em></span>
+              <span><b>BRC</b> Vadodara <em>29, 39</em></span>
+              <span class="chip-accent"><b>MMCT</b> Mumbai Central <em>65, 84</em></span>
+            </div>
+          </article>
+
+          <!-- 03 -->
+          <article class="bento-card span-4 card-cream reveal">
+            <div class="card-top">
+              <span class="card-num">03</span>
+              <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7V12L15.5 14"/></svg>
+            </div>
+            <h3>Train Scheduling</h3>
+            <p>Manage train timings and daily services.</p>
+            <div class="mini-timeline" aria-hidden="true">
+              <div><span>12934</span><small>06:05 → 12:25</small></div>
+              <div><span>19019</span><small>07:15 → 16:40</small></div>
+              <div><span>12931</span><small>14:20 → 20:40</small></div>
+            </div>
+          </article>
+
+          <!-- 04 -->
+          <article class="bento-card span-8 card-white card-split reveal">
+            <div class="card-content">
+              <div class="card-top">
+                <span class="card-num">04</span>
+                <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6L9 3L15 6L21 3V18L15 21L9 18L3 21V6Z"/><path d="M9 3V18M15 6V21"/></svg>
+              </div>
+              <h3>Interactive Network Map</h3>
+              <p>Visualize connected railway stations.</p>
+            </div>
+            <div class="mini-visual mini-map" aria-hidden="true">
+              <svg viewBox="0 0 280 120">
+                <path d="M22 28 H142 L248 28 M22 28 L66 66 H124 L142 28 M66 66 V98 H206 L248 28" class="mv-edge"/>
+                <path d="M22 28 L66 66 V98 H206" class="mv-edge mv-active"/>
+                <circle cx="22" cy="28" r="5" class="mv-node mv-node-on"/>
+                <circle cx="66" cy="66" r="5" class="mv-node mv-node-on"/>
+                <circle cx="66" cy="98" r="5" class="mv-node mv-node-on"/>
+                <circle cx="142" cy="28" r="5" class="mv-node"/>
+                <circle cx="206" cy="98" r="5" class="mv-node mv-node-on"/>
+                <circle cx="248" cy="28" r="5" class="mv-node"/>
+              </svg>
+            </div>
+          </article>
+
+          <!-- 05 -->
+          <article class="bento-card span-5 card-cream reveal">
+            <div class="card-top">
+              <span class="card-num">05</span>
+              <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7H20M4 17H20M8 7V17M16 7V17"/></svg>
+            </div>
+            <h3>Track Management</h3>
+            <p>Manage railway connections and closures.</p>
+            <div class="mini-track-toggle" aria-hidden="true">
+              <div class="mt-row"><span>ADI ↔ BRC</span><i class="mt-open">Open</i></div>
+              <div class="mt-row"><span>BRC ↔ DHD</span><i class="mt-closed">Closed</i></div>
+            </div>
+          </article>
+
+          <!-- 06 -->
+          <article class="bento-card span-7 card-white card-split reveal">
+            <div class="card-content">
+              <div class="card-top">
+                <span class="card-num">06</span>
+                <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16L9 11L13 15L20 8"/><path d="M15 8H20V13"/></svg>
+              </div>
+              <h3>Route Optimization</h3>
+              <p>Compare shortest and fastest available paths.</p>
+            </div>
+            <div class="mini-bars" aria-hidden="true">
+              <div class="mb-item">
+                <div class="mb-head"><span>Shortest path</span><b>362 km</b></div>
+                <div class="mb-track"><span style="width:76%"></span></div>
+              </div>
+              <div class="mb-item">
+                <div class="mb-head"><span>Fastest path</span><b>4 h 05 min</b></div>
+                <div class="mb-track"><span class="mb-accent" style="width:92%"></span></div>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive Route Demo -->
+    <section class="section section-tinted" id="network">
+      <div class="container">
+        <div class="section-head reveal">
+          <div class="section-eyebrow"><span>INTERACTIVE ROUTE DEMO</span></div>
+          <h2>Find your way <em>through the network.</em></h2>
+          <p class="section-sub">Live path queries executed by the C Dijkstra routing engine.</p>
+        </div>
+
+        <div class="demo-grid">
+          <div class="demo-panel reveal">
+            <form id="demoForm" class="demo-form">
+              <div class="field-group">
+                <label for="demoFrom">Source station</label>
+                <select id="demoFrom" name="from" required></select>
+              </div>
+
+              <div class="swap-row">
+                <button type="button" id="demoSwap" class="swap-btn" aria-label="Swap source and destination stations">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M7 16V4M7 4L3 8M7 4L11 8M17 8V20M17 20L13 16M17 20L21 16"/>
+                  </svg>
+                  Swap stations
+                </button>
+              </div>
+
+              <div class="field-group">
+                <label for="demoTo">Destination station</label>
+                <select id="demoTo" name="to" required></select>
+              </div>
+
+              <div class="mode-switch" role="radiogroup" aria-label="Optimization criterion">
+                <label><input type="radio" name="mode" value="0" checked><span>Shortest (km)</span></label>
+                <label><input type="radio" name="mode" value="1"><span>Fastest (min)</span></label>
+              </div>
+
+              <button type="submit" id="demoFind" class="btn btn-primary btn-full">Find Route</button>
+            </form>
+
+            <div class="demo-result" id="demoResult" aria-live="polite">
+              <div class="demo-metrics">
+                <div><span>Distance</span><strong id="resKm">—</strong></div>
+                <div><span>Duration</span><strong id="resMin">—</strong></div>
+              </div>
+              <div class="demo-stops" id="resStops">Select stations and calculate a route.</div>
+              <div class="demo-source" id="resSource">Computed via C backend</div>
+            </div>
+          </div>
+
+          <div class="demo-map-card reveal">
+            <div class="schematic-head">
+              <span class="schematic-label">LIVE ROUTE PREVIEW</span>
+              <span class="schematic-corridor" id="demoRouteTitle">Waiting for query</span>
+            </div>
+            <div class="schematic-stage">
+              <svg id="demoSvg" viewBox="0 0 640 360" role="img" aria-label="Calculated railway path visualization"></svg>
+            </div>
+            <div class="schematic-foot">
+              <span id="demoMapNote">Tracks mirror current network state</span>
+              <span class="schematic-legend">
+                <span><i class="leg-open"></i>Open</span>
+                <span><i class="leg-active"></i>Selected</span>
+                <span><i class="leg-closed"></i>Closed</span>
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- How It Works -->
+    <section class="section" id="how-it-works">
+      <div class="container">
+        <div class="section-head reveal">
+          <div class="section-eyebrow"><span>WORKFLOW</span></div>
+          <h2>Three deliberate steps from<br>origin to <em>arrival.</em></h2>
+        </div>
+
+        <div class="steps-shell" id="howShell">
+          <svg class="steps-rail" viewBox="0 0 1000 36" preserveAspectRatio="none" aria-hidden="true">
+            <line x1="60" y1="18" x2="940" y2="18" class="rail-track"/>
+            <line x1="60" y1="18" x2="940" y2="18" class="rail-progress" id="howProgress"/>
+          </svg>
+
+          <div class="steps-grid">
+            <div class="step-card reveal" data-step="1">
+              <div class="step-marker"><span>01</span></div>
+              <h3>01 — Select Stations</h3>
+              <p>Choose origin and destination stations from the active network directory and pick distance or travel-time priority.</p>
+            </div>
+
+            <div class="step-card reveal" data-step="2">
+              <div class="step-marker"><span>02</span></div>
+              <h3>02 — Calculate Optimal Route</h3>
+              <p>The C routing core skips closed tracks and traverses the weighted adjacency matrix with Dijkstra's shortest-path algorithm.</p>
+            </div>
+
+            <div class="step-card reveal" data-step="3">
+              <div class="step-marker"><span>03</span></div>
+              <h3>03 — Visualize Your Journey</h3>
+              <p>Inspect total distance, travel time, ordered intermediate stops and an animated corridor path across the schematic map.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Technology -->
+    <section class="section section-tinted" id="technology">
+      <div class="container">
+        <div class="section-head reveal">
+          <div class="section-eyebrow"><span>ARCHITECTURE &amp; THEORY</span></div>
+          <h2>Built on logic.<br><em>Designed for simplicity.</em></h2>
+          <p class="section-sub">
+            RailDesk models up to 63 stations as vertices and bidirectional tracks as weighted edges inside an adjacency matrix, enabling deterministic pathfinding and atomic file persistence in pure C.
+          </p>
+        </div>
+
+        <div class="tech-layout">
+          <div class="tech-pillars">
+            <div class="tech-card reveal">
+              <h4>C Programming</h4>
+              <p>Standard C11 core delivering compact memory layout, predictable latency and zero runtime dependencies.</p>
+            </div>
+            <div class="tech-card reveal">
+              <h4>Graph Data Structures</h4>
+              <p>Stations act as indexed vertices while open corridors form weighted, undirected graph edges.</p>
+            </div>
+            <div class="tech-card reveal">
+              <h4>Dijkstra's Algorithm</h4>
+              <p>Greedily settles the lowest-cost unvisited station in O(V²) time to guarantee optimal paths.</p>
+            </div>
+            <div class="tech-card reveal">
+              <h4>Adjacency Matrix</h4>
+              <p>An N × N edge matrix provides O(1) lookup for track distance, duration and closure state.</p>
+            </div>
+            <div class="tech-card reveal">
+              <h4>File Handling</h4>
+              <p>Persists the complete network binary snapshot safely via temporary staging and atomic rename.</p>
+            </div>
+            <div class="tech-card reveal">
+              <h4>Windows Socket Programming</h4>
+              <p>Serves HTTP/1.1 endpoints directly over Winsock2 loopback sockets with CSPRNG session tokens.</p>
+            </div>
+          </div>
+
+          <div class="algo-card reveal">
+            <div class="algo-head">
+              <div>
+                <span class="schematic-label">DIJKSTRA EXPLORATION</span>
+                <h3>Shortest path trace (ADI → RTM)</h3>
+              </div>
+              <div class="algo-controls">
+                <button type="button" class="btn-chip" id="algoPlay">Pause</button>
+                <button type="button" class="btn-chip" id="algoStep">Step</button>
+                <button type="button" class="btn-chip" id="algoReset">Reset</button>
+              </div>
+            </div>
+
+            <div class="algo-stage">
+              <svg id="algoSvg" viewBox="0 0 520 260" role="img" aria-label="Animated Dijkstra shortest path exploration graph"></svg>
+            </div>
+
+            <div class="algo-log" id="algoLog" aria-live="polite">Initializing source vertex ADI with cost 0 km…</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- About -->
+    <section class="section" id="about">
+      <div class="container about-grid">
+        <div class="about-copy reveal">
+          <div class="section-eyebrow"><span>ABOUT THE PROJECT</span></div>
+          <h2>Academic clarity meets<br>practical <em>systems engineering.</em></h2>
+          <p>
+            RailDesk is an academic Railway Route Management System built to demonstrate how core computer science fundamentals—weighted graphs, Dijkstra's shortest-path algorithm, binary file persistence and socket programming—power an intuitive operational web interface.
+          </p>
+          <p>
+            By separating protected administrative network management from public route calculation, the system illustrates clean client–server architecture without external frameworks or database engines.
+          </p>
+          <div class="demo-notice">
+            <strong>Demonstration Data Notice:</strong> All stations, track distances, travel durations and daily trains in this workspace are illustrative sample data for educational demonstration only. Do not use for real travel planning.
+          </div>
+        </div>
+
+        <div class="academic-card reveal">
+          <div class="academic-head">
+            <span class="schematic-label">PROJECT SUBMISSION DETAILS</span>
+            <button type="button" class="btn-link" id="resetMeta">Clear placeholders</button>
+          </div>
+          <p class="academic-hint">Click any field below to customize for your college project presentation (saved locally in this browser).</p>
+          <dl class="academic-list">
+            <div>
+              <dt>Student Name</dt>
+              <dd><input type="text" data-meta="student" placeholder="Enter Student Name"></dd>
+            </div>
+            <div>
+              <dt>Enrollment Number</dt>
+              <dd><input type="text" data-meta="enrollment" placeholder="Enter Enrollment Number"></dd>
+            </div>
+            <div>
+              <dt>College Name</dt>
+              <dd><input type="text" data-meta="college" placeholder="Enter College Name"></dd>
+            </div>
+            <div>
+              <dt>Department</dt>
+              <dd><input type="text" data-meta="department" placeholder="Enter Department (e.g. Computer Engineering)"></dd>
+            </div>
+            <div>
+              <dt>Project Guide</dt>
+              <dd><input type="text" data-meta="guide" placeholder="Enter Project Guide Name"></dd>
+            </div>
+          </dl>
+        </div>
+      </div>
+    </section>
+
+    <!-- Final CTA -->
+    <section class="final-cta">
+      <div class="container cta-inner reveal">
+        <div class="circle-motif" aria-hidden="true">
+          <span class="c1"></span><span class="c2"></span><span class="c3"></span><span class="c4"></span><span class="c5"></span><span class="c6"></span>
+        </div>
+        <h2><em>Better</em> routes begin here.</h2>
+        <p>Sign in to manage stations, toggle track closures and schedule trains across the network.</p>
+        <a class="btn btn-primary btn-lg auth-cta" href="/dashboard">Enter RailDesk →</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div class="footer-brand">
+        <a class="brand" href="#top">
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 28 28" fill="none">
+              <rect x="1.5" y="1.5" width="25" height="25" rx="7" fill="#FAF9F5" stroke="#E6E3DB"/>
+              <path d="M7 20C9.5 14 11.5 9.5 14 8C16.5 9.5 18.5 14 21 20" stroke="#30302A" stroke-width="1.6" stroke-linecap="round"/>
+              <path d="M9.5 16H18.5M11 12.5H17" stroke="#30302A" stroke-width="1.4" stroke-linecap="round"/>
+              <circle cx="14" cy="8" r="2.6" fill="#C96A48"/>
+            </svg>
+          </span>
+          <span class="brand-word">RailDesk</span>
+        </a>
+        <p>Academic Railway Route Management System using weighted graphs and Dijkstra's algorithm on demonstration data.</p>
+      </div>
+
+      <div class="footer-links">
+        <a href="#home">Home</a>
+        <a href="#features">Features</a>
+        <a href="#how-it-works">How It Works</a>
+        <a href="#network">Network</a>
+        <a href="#about">About</a>
+        <a class="auth-link" href="/login">Log In</a>
+      </div>
+
+      <div class="footer-meta">
+        <button type="button" class="back-top" id="backTop">↑ Back to top</button>
+        <div class="footer-bottom">
+          <span>© 2026 RailDesk</span>
+          <span class="built-pill">Built with C</span>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <script src="landing.js"></script>
+</body>
+</html>

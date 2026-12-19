@@ -5,6 +5,9 @@ pushd "%~dp0" || goto failed
 if not exist server.c goto missing
 if not exist network.h goto missing
 if not exist platform.h goto missing
+if not exist landing.html goto missing
+if not exist landing.css goto missing
+if not exist landing.js goto missing
 if not exist index.html goto missing
 if not exist app.js goto missing
 if not exist style.css goto missing
@@ -26,10 +29,13 @@ if errorlevel 1 goto failed
 goto msvcbuild
 
 :gccbuild
-echo Building with MinGW-w64 GCC...
+echo Building with MinGW GCC...
 gcc -std=c11 -Wall -Wextra -O2 tests.c -o RailTests.exe
 if errorlevel 1 goto failed
-gcc -std=c11 -Wall -Wextra -O2 server.c -o RailDesk.exe -lws2_32 -lbcrypt -lshell32
+set "GCClibs=-lws2_32 -lshell32"
+echo. | gcc -dM -E - | findstr __MINGW64_VERSION_MAJOR >nul
+if not errorlevel 1 set "GCClibs=-lws2_32 -lbcrypt -lshell32"
+gcc -std=c11 -Wall -Wextra -O2 server.c -o RailDesk.exe %GCClibs%
 if errorlevel 1 goto failed
 goto run
 

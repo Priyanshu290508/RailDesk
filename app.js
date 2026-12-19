@@ -12,7 +12,7 @@ plus:'M12 4v16M4 12h16',swap:'M3 8h17l-4-4M21 16H4l4 4',
 length:'M3 12h18M7 8l-4 4 4 4m10-8 4 4-4 4',
 close:'M5 5l14 14M5 19 19 5',delete:'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7'}
 function icon(i,size=18){return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"><path d="${icons[i]}"/></svg>`}
-const brand=`<div class="brand"><span class="logo">${icon('train',27)}</span>RailDesk</div>`
+const brand=`<a class="brand" href="/"><span class="logo"><svg width="24" height="24" viewBox="0 0 28 28" fill="none"><path d="M7 20C9.5 14 11.5 9.5 14 8C16.5 9.5 18.5 14 21 20" stroke="#30302A" stroke-width="1.8" stroke-linecap="round"/><path d="M9.5 16H18.5M11 12.5H17" stroke="#30302A" stroke-width="1.5" stroke-linecap="round"/><circle cx="14" cy="8" r="2.8" fill="#C96A48"/></svg></span>RailDesk</a>`
 let data,page,toastTimer,demo=false,demoMem=null
 const DEMO_KEY='raildesk_demo_v1',AUTH_KEY='raildesk_demo_auth'
 const pages={home:'Dashboard',map:'Route planner',station:'Stations',track:'Tracks',train:'Timetable'}
@@ -133,16 +133,20 @@ async function api(...args){
   throw err
  }
  if(res.status===404||res.status===405||res.status===501){demo=true;return demoApi(...args)}
- if(res.status===401 && args[0]!=='login') login()
+ if(res.status===401 && args[0]!=='login'){
+  if(!demo && location.pathname!=='/login') history.replaceState(null,'','/login')
+  login()
+ }
  if(!res.ok) throw Error(body)
  return body==='ok'?body:JSON.parse(body)
 }
 function login(){
  data=null;modal.close()
- app.innerHTML=`<div class="login"><div>${brand}<h1>Railway route<br>management<br><span style="color:#C96442">system</span></h1><p>Plan routes, manage tracks and schedule trains.</p>
- <svg class="art" viewBox="0 0 500 140"><g fill="none" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"><path stroke="#C96442" d="M5 117H110L205 22H490"/><path stroke="#9C7A54" d="M5 60H190L254 124H470"/><path stroke="#5C7B58" d="M25 19H105L170 84H340L402 22H490"/></g>
- ${[[60,19],[101,60],[146,60],[170,84],[226,22],[260,84],[302,124],[340,84],[402,22],[435,124],[62,117]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="8" stroke="#3D3929" stroke-width="4" fill="#FAF9F5"/>`).join('')}</svg></div>
- <section><h2>Welcome back</h2><p style="display:block;color:#6F6957;font-size:14px">Sign in to your operations dashboard.</p>
+ if(!demo && location.pathname!=='/login') history.replaceState(null,'','/login')
+ app.innerHTML=`<div class="login"><div><a class="back-home" href="${demo?'landing.html':'/'}">← Back to home</a><br>${brand}<h1>Railway route<br>management<br><em style="font-style:italic;color:#C96A48">system.</em></h1><p>Plan routes, manage tracks and schedule trains.</p>
+ <svg class="art" viewBox="0 0 500 140"><g fill="none" stroke-width="6.5" stroke-linejoin="round" stroke-linecap="round"><path stroke="#C96A48" d="M5 117H110L205 22H490"/><path stroke="#9C8F7C" d="M5 60H190L254 124H470"/><path stroke="#6D7A67" d="M25 19H105L170 84H340L402 22H490"/></g>
+ ${[[60,19],[101,60],[146,60],[170,84],[226,22],[260,84],[302,124],[340,84],[402,22],[435,124],[62,117]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="8" stroke="#30302A" stroke-width="3.5" fill="#FAF9F5"/>`).join('')}</svg></div>
+ <section><h2>Welcome back</h2><p style="display:block;color:#77756C;font-size:14px">Sign in to your operations dashboard.</p>
  <form><label>Username<input name="user" required autocomplete="username" placeholder="Enter username"></label><label>Password<input type="password" name="pass" required autocomplete="current-password" placeholder="Enter password"></label><button class="btn">Sign in &nbsp; →</button><div class="error" role="alert"></div></form><div class="muted">${demo?'Static preview':'Local demo'} · admin / Rail@123</div></section></div>`
  $('form').onsubmit=async e=>{
   e.preventDefault()
@@ -150,6 +154,7 @@ function login(){
    const {user,pass}=e.target.elements
    if(pass.value.includes('|')||user.value.includes('|')) throw Error('Invalid credentials.')
    await api('login',user.value,pass.value)
+   if(!demo && location.pathname!=='/dashboard') history.replaceState(null,'','/dashboard'+location.hash)
    data=await api('data');render()
   }catch(err){$('.error').textContent=err.message}
  }
@@ -172,13 +177,13 @@ function network(path=[]){
  const lines=data.tracks.map(([a,b,k,m,c])=>{
   const [x,y]=point(a),[u,v]=point(b)
   const selected=path.some((id,i)=>i&&edge(path[i-1],id)===edge(a,b))
-  const color=c?'#B93E2C':selected?'#C96442':'#6A7D65'
+  const color=c?'#B44D36':selected?'#C96A48':'#6D7A67'
   const bend=Math.min(Math.abs(u-x),Math.abs(v-y))
   return `<path d="M${x} ${y} L${x+Math.sign(u-x)*bend} ${y+Math.sign(v-y)*bend} L${u} ${v}" fill="none" stroke="${color}" stroke-linejoin="round" stroke-width="${selected?8:5}" opacity="${path.length && !selected ? .18 : 1}" ${c?'stroke-dasharray="8 6"':''}><title>${name(a)} – ${name(b)} · ${k} km · ${m} min</title></path>`
  }).join('')
  const nodes=data.stations.map(([id,code,label])=>{
   const [x,y]=point(id)
-  return `<g transform="translate(${x},${y})"><title>${label} (${code})</title><circle r="${path.includes(id)?9:6}" fill="#FAF9F5" stroke="#3D3929" stroke-width="3"/><text y="${y<185?-15:25}" font-size="14" font-weight="600" text-anchor="middle" stroke="#FAF9F5" stroke-width="5" paint-order="stroke" fill="#3D3929">${label.length>14||x<65||x>560?code:label}</text></g>`
+  return `<g transform="translate(${x},${y})"><title>${label} (${code})</title><circle r="${path.includes(id)?9:6}" fill="#FAF9F5" stroke="#30302A" stroke-width="3"/><text y="${y<185?-15:25}" font-size="14" font-weight="600" text-anchor="middle" stroke="#FAF9F5" stroke-width="5" paint-order="stroke" fill="#30302A">${label.length>14||x<65||x>560?code:label}</text></g>`
  }).join('')
  return `<svg viewBox="0 0 640 305" role="img" aria-label="Schematic railway network">${lines}${nodes}</svg>`
 }
@@ -188,7 +193,7 @@ const mode=`<div class="switch full"><label><input type="radio" name="mode" valu
 function planner(){
  const closed=data.tracks.filter(t=>t[4]).length
  return `<div class="grid"><section style="display:flex;flex-direction:column"><div class="heading row"><h2>Network map</h2><span class="tag ${closed?'warn':''}">${closed?closed+' closed':'All tracks open'}</span></div>
- <div class="map" style="flex:1">${network()}</div><div class="legend"><span>◉ &nbsp;Station</span><span><i style="color:#6A7D65"></i>Open lines</span><span><i style="color:#B93E2C;border-top-style:dashed"></i>Closed</span><span style="margin-left:auto">Schematic</span></div></section>
+ <div class="map" style="flex:1">${network()}</div><div class="legend"><span>◉ &nbsp;Station</span><span><i style="color:#6D7A67"></i>Open lines</span><span><i style="color:#B44D36;border-top-style:dashed"></i>Closed</span><span style="margin-left:auto">Schematic</span></div></section>
  <section class="pad"><div class="row"><h2>Find a route</h2><button class="swap" onclick="swap()">${icon('swap',16)} Swap</button></div>
  <form class="finder" onsubmit="findRoute(event)">${endpoints(data.stations[0]?.[0],station(5)?5:data.stations.at(-1)?.[0])}${mode}<button class="btn">${icon('search')} Find route</button><div id="answer" aria-live="polite"></div></form></section></div>`
 }
@@ -244,14 +249,14 @@ function render(){
  if(!Object.hasOwn(pages,page))page='home'
  const {stations,tracks,trains}=data
  trains.sort((a,b)=>a[2]-b[2])
- const stats=[['station','Stations',stations.length,'#C96442','#F9E8E1'],['track','Open tracks',tracks.filter(t=>!t[4]).length,'#5B7856','#EBF2E8'],['train','Daily trains',trains.length,'#7D6446','#EFE8DC'],['length','Total track km',tracks.reduce((s,t)=>s+t[2],0).toLocaleString('en-IN'),'#A85832','#F6E8DD']]
+ const stats=[['station','Stations',stations.length,'#C96A48','#F7EBE5'],['track','Open tracks',tracks.filter(t=>!t[4]).length,'#476342','#EBF1E8'],['train','Daily trains',trains.length,'#77756C','#F3F1EB'],['length','Total track km',tracks.reduce((s,t)=>s+t[2],0).toLocaleString('en-IN'),'#B85A3B','#FAEDE7']]
  const subtitles={home:'Overview of your railway network and daily services.',map:'Compare routes by distance or travel time on open tracks.',station:'Manage station codes, names and positions on the schematic.',track:'Manage two-way connections and track closures.',train:'Manage daily services. Select a train to see its stops.'}
  const label={station:'station',track:'track',train:'train'}[page]
  const affected=trains.filter(t=>info(t[3]).closed).length
- app.innerHTML=`<aside>${brand}<div class="eyebrow">WORKSPACE</div><nav>${Object.entries(pages).map(([id,title])=>`<a class="${page===id?'active':''}" href="#${id}">${icon(id,19)} ${title}</a>`).join('')}</nav><div class="foot"><button onclick="logout()">${icon('logout')} Sign out</button>${demo?`<small>RailDesk · Static preview · <button type="button" style="display:inline;color:#B25232;font-weight:600" onclick="resetDemo()">Reset</button></small>`:`<small>RailDesk · Local demo</small>`}</div></aside>
+ app.innerHTML=`<aside>${brand}<div class="eyebrow">WORKSPACE</div><nav>${Object.entries(pages).map(([id,title])=>`<a class="${page===id?'active':''}" href="#${id}">${icon(id,19)} ${title}</a>`).join('')}</nav><div class="foot"><a href="${demo?'landing.html':'/'}">${icon('home')} Overview</a><button onclick="logout()">${icon('logout')} Sign out</button>${demo?`<small>RailDesk · Static preview · <button type="button" style="display:inline;color:#C96A48;font-weight:600" onclick="resetDemo()">Reset</button></small>`:`<small>RailDesk · Local demo</small>`}</div></aside>
  <main><header class="row"><b>Railway Route Management System</b><div class="row"><small>Sample network</small> &nbsp; <span class="avatar">AD</span><b>Administrator</b></div></header>
  <article><div class="row"><div><h1>${pages[page]}</h1><p>${subtitles[page]}</p></div>${label||page==='home'?`<button class="btn" onclick="edit('${label||'train'}',0)">${icon('plus')} Add ${label||'train'}</button>`:''}</div>
- ${affected?`<p class="result" style="background:#FCECE5;color:#9F3F23;border:1px solid #F1CFC1">${affected} service(s) use closed tracks. <a href="#train" class="text">Review timetable →</a></p>`:''}
+ ${affected?`<p class="result" style="background:#FAEDE7;color:#B44D36;border:1px solid #E6CBC0">${affected} service(s) use closed tracks. <a href="#train" class="text">Review timetable →</a></p>`:''}
  ${page==='home'?`<div class="stats">${stats.map(([i,l,v,c,b])=>`<section class="stat"><span class="symbol" style="color:${c};background:${b}">${icon(i,23)}</span><div><small>${l}</small><strong>${v}</strong></div></section>`).join('')}</div>`:''}
  ${label?table(page):planner()+(page==='home'?table('train',true):'')}</article></main>`
  if($('.finder'))$('.finder').onchange=resetRoute
@@ -307,7 +312,7 @@ async function commit(...args){
   data=await api(...args);render();toast('Network updated')
  }catch(err){if(modal.open)$('dialog .error').textContent=err.message;else toast(err.message)}
 }
-async function logout(){await api('logout');location.hash='';login()}
+async function logout(){await api('logout');location.assign(demo?'landing.html':'/')}
 window.onhashchange=render
 api('data').then(d=>{data=d;render()}).catch(login)
 

@@ -40,23 +40,71 @@ static int send_all(SOCKET fd,const char *data,int len){
     }
     return 1;
 }
-static void reply(SOCKET fd,int status,const char *type,const char *body,const char *extra){
+static void reply_raw(SOCKET fd,int status,const char *type,const char *body,int len,const char *cache,const char *extra){
     char header[768];
-    int len=(int)strlen(body);
-    int n=snprintf(header,sizeof header,"HTTP/1.1 %d %s\r\nContent-Type: %s; charset=utf-8\r\n"
-        "Connection: close\r\nCache-Control: no-store\r\n%sContent-Length: %d\r\n\r\n",
-        status,status==200?"OK":"Error",type,extra,len);
+    int n=snprintf(header,sizeof header,"HTTP/1.1 %d %s\r\nContent-Type: %s\r\n"
+        "Connection: close\r\nCache-Control: %s\r\n%sContent-Length: %d\r\n\r\n",
+        status,status==200?"OK":"Error",type,cache,extra,len);
     if(n>0 && n<(int)sizeof header && send_all(fd,header,n)) send_all(fd,body,len);
 }
+static void reply(SOCKET fd,int status,const char *type,const char *body,const char *extra){
+    char full[96];
+    snprintf(full,sizeof full,"%s; charset=utf-8",type);
+    reply_raw(fd,status,full,body,(int)strlen(body),"no-store",extra);
+}
 #define MESSAGE(status,msg) reply(fd,status,"text/plain",msg,"")
+static void send_redirect(SOCKET fd,const char *location){
+    char header[256];
+    int n=snprintf(header,sizeof header,"HTTP/1.1 302 Found\r\nLocation: %s\r\n"
+        "Connection: close\r\nCache-Control: no-store\r\nContent-Length: 0\r\n\r\n",location);
+    if(n>0 && n<(int)sizeof header) send_all(fd,header,n);
+}
+static void send_file(SOCKET fd,const char *path,const char *type,const char *cache){
+    FILE *file=fopen(path,"rb");
+    if(!file){ MESSAGE(500,"Run from the RailDesk folder."); return; }
+    if(fseek(file,0,SEEK_END)!=0){ fclose(file); MESSAGE(500,"Could not read file."); return; }
+    long size=ftell(file);
+    if(size<0 || size>4194304L){ fclose(file); MESSAGE(500,"Invalid file size."); return; }
+    rewind(file);
+    char *buf=malloc((size_t)size+1);
+    if(!buf){ fclose(file); MESSAGE(500,"Out of memory."); return; }
+    size_t read_bytes=size?fread(buf,1,(size_t)size,file):0;
+    fclose(file);
+    if(read_bytes!=(size_t)size){ free(buf); MESSAGE(500,"Could not read file."); return; }
+    buf[size]=0;
+    reply_raw(fd,200,type,buf,(int)size,cache,"");
+    free(buf);
+}
+static int is_authed(char *headers){
+    char *cookie=find_header(headers,"\r\nCookie: ");
+    char *token=cookie?strstr(cookie,"rail="):NULL;
+    return token && session[0] && time(NULL)<expires && !strncmp(token+5,session,64);
+}
+static int query_param(const char *query,const char *key,char *out,size_t cap){
+    if(!query || !*query || !cap) return 0;
+    size_t klen=strlen(key);
+    for(const char *p=query;*p;){
+        const char *amp=strchr(p,'&');
+        size_t len=amp?(size_t)(amp-p):strlen(p);
+        if(len>klen && !strncmp(p,key,klen) && p[klen]=='='){
+            size_t vlen=len-klen-1;
+            if(vlen>=cap) vlen=cap-1;
+            memcpy(out,p+klen+1,vlen);
+            out[vlen]=0;
+            return 1;
+        }
+        if(!amp) break;
+        p=amp+1;
+    }
+    return 0;
+}
 static void output_path(Json *out,int *path,int n){
     append(out,"[");
     for(int i=0;i<n;i++) append(out,"%s%d",i?",":"",path[i]);
     append(out,"]");
 }
-/* Only validated labels and numbers enter this JSON response. */
-static void snapshot(Json *out){
-    append(out,"{\"stations\":[");
+static void append_topology(Json *out){
+    append(out,"\"stations\":[");
     int comma=0;
     for(int i=1;i<N;i++) if(valid(i)){
         Station s=db.station[i];
@@ -68,8 +116,14 @@ static void snapshot(Json *out){
         Edge e=db.edge[i][j];
         if(e.km) append(out,"%s[%d,%d,%d,%d,%d]",comma++?",":"",i,j,e.km,e.minutes,e.closed);
     }
-    append(out,"],\"trains\":[");
-    comma=0;
+    append(out,"]");
+}
+/* Only validated labels and numbers enter this JSON response. */
+static void snapshot(Json *out){
+    append(out,"{");
+    append_topology(out);
+    append(out,",\"trains\":[");
+    int comma=0;
     for(int i=0;i<T;i++){
         Train *t=&db.train[i];
         if(!t->number) continue;
@@ -78,6 +132,46 @@ static void snapshot(Json *out){
         append(out,"]");
     }
     append(out,"]}");
+}
+/* Read-only public summary for the landing page; exposes no credentials or admin data. */
+static void public_snapshot(Json *out,int authed){
+    int stations=0,tracks=0,open_tracks=0,trains=0;
+    long distance=0;
+    for(int i=1;i<N;i++) if(valid(i)) stations++;
+    for(int i=1;i<N;i++) for(int j=i+1;j<N;j++){
+        Edge e=db.edge[i][j];
+        if(e.km){
+            tracks++;
+            if(!e.closed) open_tracks++;
+            distance+=e.km;
+        }
+    }
+    for(int i=0;i<T;i++) if(db.train[i].number) trains++;
+    append(out,"{\"authenticated\":%s,\"stats\":{\"stations\":%d,\"tracks\":%d,"
+        "\"openTracks\":%d,\"trains\":%d,\"distanceKm\":%ld},",
+        authed?"true":"false",stations,tracks,open_tracks,trains,distance);
+    append_topology(out);
+    append(out,"}");
+}
+static char *public_route(Json *out,const char *query){
+    char from_s[16]={0},to_s[16]={0},mode_s[16]={0};
+    query_param(query,"from",from_s,sizeof from_s);
+    query_param(query,"to",to_s,sizeof to_s);
+    query_param(query,"mode",mode_s,sizeof mode_s);
+    int a=number(from_s),b=number(to_s),fast=number(mode_s)==1,path[N];
+    if(!valid(a)||!valid(b)||a==b) return "Choose two different stations.";
+    int n=route(a,b,fast,path);
+    if(!n) return "No open path between these stations.";
+    int km=0,minutes=0;
+    for(int i=1;i<n;i++){
+        Edge e=db.edge[path[i-1]][path[i]];
+        km+=e.km;
+        minutes+=e.minutes;
+    }
+    append(out,"{\"path\":");
+    output_path(out,path,n);
+    append(out,",\"km\":%d,\"minutes\":%d}",km,minutes);
+    return NULL;
 }
 static void api(SOCKET fd,char *headers,char *body){
     char *p[8]={0};
@@ -101,9 +195,7 @@ static void api(SOCKET fd,char *headers,char *body){
         snprintf(cookie,sizeof cookie,"Set-Cookie: rail=%s; Path=/; HttpOnly; SameSite=Strict\r\n",session);
         reply(fd,200,"text/plain","ok",cookie); return;
     }
-    char *cookie=find_header(headers,"\r\nCookie: ");
-    char *token=cookie?strstr(cookie,"rail="):NULL;
-    if(!token || !session[0] || time(NULL)>=expires || strncmp(token+5,session,64)){
+    if(!is_authed(headers)){
         MESSAGE(401,"Please sign in again."); return;
     }
     if(!strcmp(p[0],"logout")){
@@ -146,7 +238,15 @@ static void handle(SOCKET fd){
     end[2]=0;
     if(!find_header(request,"\r\nHost: localhost:8080\r\n") &&
        !find_header(request,"\r\nHost: 127.0.0.1:8080\r\n")){ MESSAGE(403,"Local access only"); return; }
-    if(!strncmp(request,"POST /api ",10)){
+    char *sp1=strchr(request,' '),*sp2=sp1?strchr(sp1+1,' '):NULL;
+    if(!sp1 || !sp2){ MESSAGE(400,"Invalid request"); return; }
+    char path[256]={0};
+    size_t tlen=(size_t)(sp2-(sp1+1));
+    if(tlen>=sizeof path){ MESSAGE(400,"Request URI too long"); return; }
+    memcpy(path,sp1+1,tlen);
+    char *query=strchr(path,'?');
+    if(query) *query++=0;
+    if(!strncmp(request,"POST ",5) && !strcmp(path,"/api")){
         char *cl=find_header(request,"\r\nContent-Length: ");
         if(!cl || !find_header(request,"\r\nX-Rail: 1\r\n")){ MESSAGE(400,"Invalid request"); return; }
         long size=strtol(cl+18,NULL,10);
@@ -161,17 +261,34 @@ static void handle(SOCKET fd){
         request[total]=0;
         api(fd,request,body); return;
     }
-    const char *files[]={"index.html","style.css","app.js"};
-    const char *types[]={"text/html","text/css","text/javascript"};
-    int i=!strncmp(request,"GET / ",6)?0:!strncmp(request,"GET /style.css ",15)?1:
-          !strncmp(request,"GET /app.js ",12)?2:-1;
-    if(i<0){ MESSAGE(404,"Missing page"); return; }
-    FILE *file=fopen(files[i],"rb");
-    if(!file){ MESSAGE(500,"Run from the RailDesk folder."); return; }
-    char buf[65536];
-    buf[fread(buf,1,sizeof buf-1,file)]=0;
-    fclose(file);
-    reply(fd,200,types[i],buf,"");
+    if(strncmp(request,"GET ",4)){ MESSAGE(405,"Method not allowed"); return; }
+    int authed=is_authed(request);
+    if(!strcmp(path,"/")) send_file(fd,"landing.html","text/html; charset=utf-8","no-store");
+    else if(!strcmp(path,"/login")){
+        if(authed) send_redirect(fd,"/dashboard");
+        else send_file(fd,"index.html","text/html; charset=utf-8","no-store");
+    } else if(!strcmp(path,"/dashboard")){
+        if(!authed) send_redirect(fd,"/login");
+        else send_file(fd,"index.html","text/html; charset=utf-8","no-store");
+    } else if(!strcmp(path,"/landing.css")) send_file(fd,"landing.css","text/css; charset=utf-8","no-store");
+    else if(!strcmp(path,"/landing.js")) send_file(fd,"landing.js","text/javascript; charset=utf-8","no-store");
+    else if(!strcmp(path,"/style.css")) send_file(fd,"style.css","text/css; charset=utf-8","no-store");
+    else if(!strcmp(path,"/app.js")) send_file(fd,"app.js","text/javascript; charset=utf-8","no-store");
+    else if(!strcmp(path,"/fonts/instrument-serif.woff2")) send_file(fd,"fonts/instrument-serif.woff2","font/woff2","public, max-age=86400");
+    else if(!strcmp(path,"/fonts/instrument-serif-italic.woff2")) send_file(fd,"fonts/instrument-serif-italic.woff2","font/woff2","public, max-age=86400");
+    else if(!strcmp(path,"/fonts/dm-sans.woff2")) send_file(fd,"fonts/dm-sans.woff2","font/woff2","public, max-age=86400");
+    else if(!strcmp(path,"/favicon.ico")) send_all(fd,"HTTP/1.1 204 No Content\r\nConnection: close\r\nContent-Length: 0\r\n\r\n",57);
+    else if(!strcmp(path,"/api/public") || !strcmp(path,"/api/public/stats") || !strcmp(path,"/api/public/route")){
+        Json *out=calloc(1,sizeof *out);
+        if(!out){ MESSAGE(500,"Out of memory."); return; }
+        char *err=NULL;
+        if(!strcmp(path,"/api/public/route")) err=public_route(out,query);
+        else public_snapshot(out,authed);
+        if(err) MESSAGE(400,err);
+        else if(out->failed) MESSAGE(500,"Response too large.");
+        else reply(fd,200,"application/json",out->text,"");
+        free(out);
+    } else MESSAGE(404,"Missing page");
 }
 int main(void){
     FILE *f=fopen("rail.dat","rb");
