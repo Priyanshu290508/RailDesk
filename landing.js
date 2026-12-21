@@ -594,27 +594,6 @@
   renderAlgoStep();
   startAlgoLoop();
 
-  /* Editable academic metadata placeholders */
-  const META_KEY = 'raildesk_academic_meta_v1';
-  const metaInputs = $$('input[data-meta]');
-  try {
-    const saved = JSON.parse(localStorage.getItem(META_KEY) || '{}');
-    metaInputs.forEach(inp => { if (saved[inp.dataset.meta]) inp.value = saved[inp.dataset.meta]; });
-  } catch {}
-  metaInputs.forEach(inp => {
-    inp.addEventListener('input', () => {
-      try {
-        const next = {};
-        metaInputs.forEach(i => { if (i.value.trim()) next[i.dataset.meta] = i.value; });
-        localStorage.setItem(META_KEY, JSON.stringify(next));
-      } catch {}
-    });
-  });
-  $('#resetMeta')?.addEventListener('click', () => {
-    metaInputs.forEach(i => { i.value = ''; });
-    try { localStorage.removeItem(META_KEY); } catch {}
-  });
-
   /* Hydrate from C Backend GET /api/public (with static preview fallback off-localhost) */
   function hydrate(data) {
     state.stations = data.stations || [];
